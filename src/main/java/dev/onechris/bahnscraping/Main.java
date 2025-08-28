@@ -1,34 +1,98 @@
 package dev.onechris.bahnscraping;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.List;
 import org.openqa.selenium.By;
-import org.openqa.selenium.PageLoadStrategy;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.firefox.FirefoxDriver;
-import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 public class Main {
 
-    public static void main(String[] args) {
-        FirefoxOptions options = new FirefoxOptions();
-        options.setPageLoadStrategy(PageLoadStrategy.EAGER);
+    public static String FROM = "Wien Hbf";
+    public static String TO = "Innsbruck";
+
+    public static LocalDate START = LocalDate.of(2025, 8, 30);
+    public static LocalDate END = LocalDate.of(2025, 9, 10);
+    public static List<LocalDate> ADDITIONAL_DAYS = List.of();
+
+    public static void main(String[] args) throws InterruptedException {
+
+        // Just a dumb check that we're not trying to scrape a date that happens to be in the past / today
+        // (let's avoid incomplete / unavailable data)
+        if (!LocalDate.now().isBefore(START)) {
+            throw new IllegalStateException("Start date must be tomorrow at earliest!");
+        }
+
+        for (LocalDate date : ADDITIONAL_DAYS) {
+            if (!LocalDate.now().isBefore(date)) {
+                throw new IllegalStateException("Date %s must be tomorrow at earliest!".formatted(date));
+            }
+        }
+
+        // Similarly, let's avoid end being before start
+        // start and end can be the same, then we'll only scrape on date
+        if (END.isBefore(START)) {
+            throw new IllegalStateException("End date must be before start date!");
+        }
 
         // Creating our webdriver
-        WebDriver driver = new FirefoxDriver(options);
+        WebDriver driver = new FirefoxDriver();
         driver.get("https://shop.oebbtickets.at/en/ticket");
 
-        // Input From / To destinations
-        WebElement fromTextBox = driver.findElement(By.cssSelector(""));
-        WebElement toTextBox = driver.findElement(By.cssSelector(""));
+        // The website is not immediately available, we need to wait!
+        WebDriverWait driverWait = new WebDriverWait(driver, Duration.ofSeconds(20));
 
-        fromTextBox.sendKeys("Wien");
-        toTextBox.sendKeys("Salzburg");
+        WebElement from = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationFromInput")));
+        from.sendKeys(FROM);
+
+        // Actually select the location from the suggestions; otherwise there is no guarantee our input is used
+        // hackier than below, but, fine for the "from" field.
+        WebElement suggestions = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("mat-autocomplete-0")));
+        driverWait.until(ExpectedConditions.textToBePresentInElement(suggestions, FROM));
+        from.sendKeys(Keys.ENTER);
+
+        // We must wait until the first suggestion is actually us...
+        // For some reason, the first suggestion will be the "from". LOL.
+        WebElement to = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationToInput")));
+        to.sendKeys(TO);
+
+        // wait until the first suggestion is visible, and until that text is our station
+        By firstSuggestionLocator = By.cssSelector("mat-option:first-child span");
+        driverWait.until(ExpectedConditions.textToBePresentInElementLocated(firstSuggestionLocator, TO));
+
+        // now re-find and click it (important: re-find, don’t reuse the old reference... otherwise StaleElementReferenceException)
+        driver.findElement(firstSuggestionLocator).click();
+
+        // Select date picker
+        WebElement datePicker = driver.findElement(By.id("mat-input-13"));
+        datePicker.sendKeys(LocalDate.now().toString());
+
+        // We will return to this page after having scraped data for each relevant date
+
+        for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
+            System.out.println(date);
+
+
+        }
+
+        var a = "a";
+        a.wait(200000);
+
+        driver.quit();
+
+        if (true) return;
+
+
+        //startInShop(driver);
 
         // Select time and date
 
         // press search
-        WebElement submitButton = driver.findElement(By.cssSelector("button"));
-        submitButton.click();
 
         // Start scraping data
 
@@ -37,7 +101,12 @@ public class Main {
         driver.quit();
     }
 
-    public void saveToJson() {
+    /**
+     *
+     *
+     * @param driver
+     */
+    public static void scrapeDate(WebDriver driver) {
 
     }
 }
