@@ -3,25 +3,27 @@ package dev.onechris.bahnscraping;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.firefox.FirefoxDriver;
+import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 public class Main {
-
     public static String FROM = "Wien Hbf";
     public static String TO = "Innsbruck";
 
     public static LocalDate START = LocalDate.of(2025, 8, 30);
-    public static LocalDate END = LocalDate.of(2025, 9, 10);
+    public static LocalDate END = LocalDate.of(2025, 8, 31);
     public static List<LocalDate> ADDITIONAL_DAYS = List.of();
 
     public static void main(String[] args) throws InterruptedException {
-
         // Just a dumb check that we're not trying to scrape a date that happens to be in the past / today
         // (let's avoid incomplete / unavailable data)
         if (!LocalDate.now().isBefore(START)) {
@@ -44,26 +46,28 @@ public class Main {
         WebDriver driver = new FirefoxDriver();
         driver.get("https://shop.oebbtickets.at/en/ticket");
 
-        // The website is not immediately available, we need to wait!
-        WebDriverWait driverWait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        driver.manage().window().fullscreen();
 
-        WebElement from = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationFromInput")));
+        // The website is not immediately available, we need to wait!
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+
+        WebElement from = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationFromInput")));
         from.sendKeys(FROM);
 
         // Actually select the location from the suggestions; otherwise there is no guarantee our input is used
         // hackier than below, but, fine for the "from" field.
-        WebElement suggestions = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("mat-autocomplete-0")));
-        driverWait.until(ExpectedConditions.textToBePresentInElement(suggestions, FROM));
+        WebElement suggestions = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("mat-autocomplete-0")));
+        wait.until(ExpectedConditions.textToBePresentInElement(suggestions, FROM));
         from.sendKeys(Keys.ENTER);
 
         // We must wait until the first suggestion is actually us...
         // For some reason, the first suggestion will be the "from". LOL.
-        WebElement to = driverWait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationToInput")));
+        WebElement to = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationToInput")));
         to.sendKeys(TO);
 
         // wait until the first suggestion is visible, and until that text is our station
         By firstSuggestionLocator = By.cssSelector("mat-option:first-child span");
-        driverWait.until(ExpectedConditions.textToBePresentInElementLocated(firstSuggestionLocator, TO));
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(firstSuggestionLocator, TO));
 
         // now re-find and click it (important: re-find, don’t reuse the old reference... otherwise StaleElementReferenceException)
         driver.findElement(firstSuggestionLocator).click();
@@ -75,66 +79,81 @@ public class Main {
         submit.click();
 
         // Now: new page!
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.urlContains("timetable"));
+        wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
+        );
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
             System.out.println(date);
-            WebElement dayField = driverWait.until(
-                    ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
-            );
+            WebElement dayField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputDay']"));
             dayField.sendKeys(date.getDayOfMonth() + "");
 
             WebElement monthField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputMonth']"));
             monthField.sendKeys(date.getMonthValue() + "");
 
             // we'll stick to 2025, ty
-//            WebElement yearField = driverWait.until(
-//                    ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputYear']"))
-//            );
+//            WebElement yearField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputYear']"));
 //            yearField.sendKeys(date.getYear() + "");
 
             WebElement hourField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputHour']"));
-            hourField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
+            hourField.sendKeys(0 + "");
 
             WebElement minuteField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputMinute']"));
-            minuteField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
+            minuteField.sendKeys(0 + "");
 
             minuteField.sendKeys(Keys.ENTER);
 
             // Now: Wait until data is loaded, start saving
+            wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
 
+            clickNextTillNextDay(driver);
 
-            throw new RuntimeException("");
+            // artificial delay before we request a new page
+            Thread.sleep(ThreadLocalRandom.current().nextInt(2, 11) * 1000L);
         }
 
-        var a = "a";
-        a.wait(200000);
-
-        driver.quit();
-
-        if (true) return;
-
-
-        //startInShop(driver);
-
-        // Select time and date
-
-        // press search
-
-        // Start scraping data
-
-        // some sort of for loop??? idek, check tomorrow
-
+        // we done here
         driver.quit();
     }
 
-    /**
-     *
-     *
-     * @param driver
-     */
-    public static void scrapeDate(WebDriver driver) {
+    public static void clickNextTillNextDay(WebDriver driver) throws InterruptedException {
+        while (condition(driver)) {
+            new Actions(driver)
+                .sendKeys(Keys.END)   // scroll to bottom
+                .perform();
+
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            By locator = By.cssSelector("button[data-unique-id='timetableContainerTravelLaterButton']");
+            wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
+            wait.until(ExpectedConditions.elementToBeClickable(locator));
+
+            driver.findElement(locator).click();
+            System.out.println("clicking next day!");
+            // TODO document <https://gist.github.com/onebeastchris/c6b89fca5136ed674c5d83c3bbdd6650>
+        }
+    }
+
+    public static boolean condition(WebDriver driver) {
+        try {
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
+            // hello jsoup
+            System.out.println("Next day");
+            jsoupCanHandleIt(driver.getPageSource());
+            return false;
+        } catch (Throwable ignored) {
+        }
+
+        return true;
+    }
+
+    public static void jsoupCanHandleIt(String html) {
+        Document parsed = Jsoup.parse(html);
+
+
 
     }
 }
