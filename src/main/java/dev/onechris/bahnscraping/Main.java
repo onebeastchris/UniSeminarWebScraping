@@ -1,11 +1,10 @@
 package dev.onechris.bahnscraping;
 
+import dev.onechris.bahnscraping.data.JsoupParser;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
@@ -141,19 +140,12 @@ public class Main {
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
             // hello jsoup
-            System.out.println("Next day");
-            jsoupCanHandleIt(driver.getPageSource());
+            System.out.println("Found next day! Stopping scrolling, dumping data");
+            JsoupParser.handle(driver.getPageSource());
             return false;
         } catch (Throwable ignored) {
         }
 
         return true;
-    }
-
-    public static void jsoupCanHandleIt(String html) {
-        Document parsed = Jsoup.parse(html);
-
-
-
     }
 }
