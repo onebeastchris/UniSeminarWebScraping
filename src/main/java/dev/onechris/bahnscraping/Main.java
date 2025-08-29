@@ -68,11 +68,15 @@ public class Main {
         // now re-find and click it (important: re-find, don’t reuse the old reference... otherwise StaleElementReferenceException)
         driver.findElement(firstSuggestionLocator).click();
 
-        // Select date picker
-        WebElement datePicker = driver.findElement(By.id("mat-input-13"));
-        datePicker.sendKeys(LocalDate.now().toString());
+        // Date and time will be selected later; so we technically always do one "useless search". oops
 
-        // We will return to this page after having scraped data for each relevant date
+        // Press submit!
+        WebElement submit = driver.findElement(By.cssSelector(".travel-action-search-button"));
+        submit.click();
+
+        // Now: new page!
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        wait.until(ExpectedConditions.urlContains("timetable"));
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
             System.out.println(date);
