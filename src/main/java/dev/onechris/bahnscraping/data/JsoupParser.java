@@ -1,10 +1,14 @@
 package dev.onechris.bahnscraping.data;
 
 import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Paths;
-import java.util.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -12,7 +16,7 @@ import org.jsoup.select.Elements;
 
 public class JsoupParser {
 
-    public static CSVFormat csvFormat = CSVFormat.DEFAULT.builder()
+    public static CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
             .setHeader(Entry.class)
             .setSkipHeaderRecord(true)
             .get();
@@ -45,12 +49,12 @@ public class JsoupParser {
         handle(Paths.get("Wien Hbf (U) › Innsbruck.htm").toFile());
     }
 
-    public static void handle(String html) throws IOException {
-        handle(Jsoup.parse(html));
+    public static void handle(LocalDate date, String html) throws IOException {
+        handle(date.toString(), Jsoup.parse(html));
     }
 
     public static void handle(File file) throws IOException {
-        handle(Jsoup.parse(file));
+        handle("", Jsoup.parse(file));
     }
 
     public static void handle(String date, Document doc) throws IOException {
@@ -61,7 +65,7 @@ public class JsoupParser {
         // Each element is inside a custom class
         Elements connections = holder.select("timetable-connection-v2");
 
-        List<Data> DATA = new ArrayList<>();
+        List<Data> data = new ArrayList<>();
 
         // The first one WILL be empty - it is a button, afterall
         for (Element connection : connections) {
@@ -82,14 +86,23 @@ public class JsoupParser {
             System.out.printf("%s -> %s (%s) %s -> %s, price %s €, train %s! \n", dep, arr, dur, from, to, price, "unk");
 
             // TODO from x2, trains
-            DATA.add(new Data(date, dep, arr, dur, from, from, to, price, "TRAIN"));
+            data.add(new Data(date, dep, arr, dur, from, from, to, price, "TRAIN"));
         }
 
-
+        saveToCSV(date, data);
     }
 
-    public static void saveToCSV(List<Data> data) {
-        // TODO
+    public static void saveToCSV(String date, List<Data> list) throws IOException {
+        File file = Paths.get(".").resolve("scraped_data_%s.csv".formatted(date)).toFile();
+        FileWriter out = new FileWriter(file);
+
+        try (final CSVPrinter printer = new CSVPrinter(out, FORMAT)) {
+            for (Data data : list) {
+                printer.printRecord(data);
+            }
+        }
+
+        System.out.println("Done");
     }
 
     private static String text(Element root, String css) {

@@ -108,7 +108,7 @@ public class Main {
             wait = new WebDriverWait(driver, Duration.ofSeconds(5));
             wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
 
-            clickNextTillNextDay(driver);
+            clickNextTillNextDay(date, driver);
 
             // artificial delay before we request a new page
             Thread.sleep(ThreadLocalRandom.current().nextInt(2, 11) * 1000L);
@@ -118,8 +118,8 @@ public class Main {
         driver.quit();
     }
 
-    public static void clickNextTillNextDay(WebDriver driver) throws InterruptedException {
-        while (condition(driver)) {
+    public static void clickNextTillNextDay(LocalDate date, WebDriver driver) throws InterruptedException {
+        while (condition(date, driver)) {
             new Actions(driver)
                 .sendKeys(Keys.END)   // scroll to bottom
                 .perform();
@@ -135,13 +135,13 @@ public class Main {
         }
     }
 
-    public static boolean condition(WebDriver driver) {
+    public static boolean condition(LocalDate date, WebDriver driver) {
         try {
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
             // hello jsoup
             System.out.println("Found next day! Stopping scrolling, dumping data");
-            JsoupParser.handle(driver.getPageSource());
+            JsoupParser.handle(date, driver.getPageSource());
             return false;
         } catch (Throwable ignored) {
         }
