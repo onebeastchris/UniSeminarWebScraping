@@ -80,8 +80,32 @@ public class Main {
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
             System.out.println(date);
+            WebElement dayField = driverWait.until(
+                    ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
+            );
+            dayField.sendKeys(date.getDayOfMonth() + "");
+
+            WebElement monthField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputMonth']"));
+            monthField.sendKeys(date.getMonthValue() + "");
+
+            // we'll stick to 2025, ty
+//            WebElement yearField = driverWait.until(
+//                    ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputYear']"))
+//            );
+//            yearField.sendKeys(date.getYear() + "");
+
+            WebElement hourField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputHour']"));
+            hourField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
+
+            WebElement minuteField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputMinute']"));
+            minuteField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
+
+            minuteField.sendKeys(Keys.ENTER);
+
+            // Now: Wait until data is loaded, start saving
 
 
+            throw new RuntimeException("");
         }
 
         var a = "a";
