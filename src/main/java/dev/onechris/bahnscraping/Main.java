@@ -97,8 +97,27 @@ public class Main {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
 
             // delay here to avoid website freaking out
-            Thread.sleep(4000);
-            clickNextTillNextDay(date, driver);
+            Thread.sleep(2000);
+
+            while (condition(date, driver)) {
+                Thread.sleep(5000);
+
+                new Actions(driver)
+                        .sendKeys(Keys.END)
+                        .perform();
+
+                wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+                By locator = By.cssSelector("button[data-unique-id='timetableContainerTravelLaterButton']");
+                wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
+                wait.until(ExpectedConditions.elementToBeClickable(locator));
+
+                Thread.sleep(1000);
+
+                driver.findElement(locator).click();
+                System.out.println("requesting more information for the day!");
+            }
+            System.out.println("reached end of condition. Stopping!");
+
             Thread.sleep(1500);
             driver.switchTo().activeElement().sendKeys(Keys.HOME);
             // artificial 10s delay before we request a new page
@@ -109,31 +128,9 @@ public class Main {
         driver.quit();
     }
 
-    public static void clickNextTillNextDay(LocalDate date, WebDriver driver) throws InterruptedException {
-        while (condition(date, driver)) {
-            Thread.sleep(5000);
-
-            new Actions(driver)
-                .sendKeys(Keys.END)
-                .perform();
-
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
-            By locator = By.cssSelector("button[data-unique-id='timetableContainerTravelLaterButton']");
-            wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
-            wait.until(ExpectedConditions.elementToBeClickable(locator));
-
-            Thread.sleep(1000);
-
-            driver.findElement(locator).click();
-            System.out.println("clicking next day!");
-            // TODO document <https://gist.github.com/onebeastchris/c6b89fca5136ed674c5d83c3bbdd6650>
-        }
-        System.out.println("reached end of condition. Stopping!");
-    }
-
     public static boolean condition(LocalDate date, WebDriver driver) {
         try {
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(2));
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(3));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
 
             // Wait to ensure pricing data loads in
