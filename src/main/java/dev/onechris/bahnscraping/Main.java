@@ -4,8 +4,6 @@ import dev.onechris.bahnscraping.data.JsoupParser;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import org.openqa.selenium.*;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.interactions.Actions;
@@ -17,20 +15,13 @@ public class Main {
     public static String TO = "Innsbruck";
 
     public static LocalDate START = LocalDate.of(2025, 9, 1);
-    public static LocalDate END = LocalDate.of(2025, 9, 30);
-    public static List<LocalDate> ADDITIONAL_DAYS = List.of();
+    public static LocalDate END = LocalDate.of(2025, 10, 31);
 
     public static void main(String[] args) throws InterruptedException {
         // Just a dumb check that we're not trying to scrape a date that happens to be in the past / today
         // (let's avoid incomplete / unavailable data)
         if (!LocalDate.now().isBefore(START)) {
             throw new IllegalStateException("Start date must be tomorrow at earliest!");
-        }
-
-        for (LocalDate date : ADDITIONAL_DAYS) {
-            if (!LocalDate.now().isBefore(date)) {
-                throw new IllegalStateException("Date %s must be tomorrow at earliest!".formatted(date));
-            }
         }
 
         // Similarly, let's avoid end being before start
@@ -47,12 +38,10 @@ public class Main {
 
         // The website is not immediately available, we need to wait!
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
-
         WebElement from = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationFromInput")));
         from.sendKeys(FROM);
 
         // Wait until the suggestions pop up before sending enter - necessary to ensure correct input
-        // hackier than below, but, fine for the "from" field.
         WebElement suggestions = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("mat-autocomplete-0")));
         wait.until(ExpectedConditions.textToBePresentInElement(suggestions, FROM));
         from.sendKeys(Keys.ENTER);
@@ -66,7 +55,7 @@ public class Main {
         By firstSuggestionLocator = By.cssSelector("mat-option:first-child span");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(firstSuggestionLocator, TO));
 
-        // now re-find and click it (important: re-find, don’t reuse the old reference... otherwise StaleElementReferenceException)
+        // now re-find and click it
         driver.findElement(firstSuggestionLocator).click();
 
         // Date and time will be selected later; so we technically always do one "useless search". oops
@@ -82,8 +71,8 @@ public class Main {
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
         );
 
-        // random delays
-        Thread.sleep(ThreadLocalRandom.current().nextInt(2000));
+        // random delay
+        Thread.sleep(2000);
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
             System.out.println("scraping data on date: " + date);
@@ -93,17 +82,13 @@ public class Main {
             WebElement monthField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputMonth']"));
             monthField.sendKeys(date.getMonthValue() + "");
 
-            // we'll stick to 2025, ty
-//            WebElement yearField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputYear']"));
-//            yearField.sendKeys(date.getYear() + "");
-
             WebElement hourField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputHour']"));
             hourField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
 
             WebElement minuteField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputMinute']"));
             minuteField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
 
-            Thread.sleep(ThreadLocalRandom.current().nextInt(500));
+            Thread.sleep(500);
 
             minuteField.sendKeys(Keys.ENTER);
 
@@ -112,16 +97,12 @@ public class Main {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
 
             // delay here to avoid website freaking out
-            Thread.sleep(ThreadLocalRandom.current().nextInt(3, 7) * 1000L);
-
+            Thread.sleep(4000);
             clickNextTillNextDay(date, driver);
-
             Thread.sleep(1500);
-
             driver.switchTo().activeElement().sendKeys(Keys.HOME);
-
-            // artificial delay before we request a new page
-            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 15) * 1101L);
+            // artificial 10s delay before we request a new page
+            Thread.sleep(10000);
         }
 
         // we done here
@@ -130,7 +111,7 @@ public class Main {
 
     public static void clickNextTillNextDay(LocalDate date, WebDriver driver) throws InterruptedException {
         while (condition(date, driver)) {
-            Thread.sleep(ThreadLocalRandom.current().nextInt(2, 10) * 1123L);
+            Thread.sleep(5000);
 
             new Actions(driver)
                 .sendKeys(Keys.END)
@@ -154,6 +135,10 @@ public class Main {
         try {
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(2));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
+
+            // Wait to ensure pricing data loads in
+            Thread.sleep(2000);
+
             // hello jsoup
             System.out.println("Found next day! Stopping scrolling, dumping data");
             JsoupParser.handle(date, driver.getPageSource());
@@ -163,6 +148,8 @@ public class Main {
         } catch (IOException exception) {
             // indicates error while parsing
             throw new RuntimeException(exception);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
         }
     }
 }
