@@ -1,14 +1,12 @@
 package dev.onechris.bahnscraping;
 
 import dev.onechris.bahnscraping.data.JsoupParser;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import org.openqa.selenium.By;
-import org.openqa.selenium.Keys;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -18,8 +16,8 @@ public class Main {
     public static String FROM = "Wien Hbf";
     public static String TO = "Innsbruck";
 
-    public static LocalDate START = LocalDate.of(2025, 8, 30);
-    public static LocalDate END = LocalDate.of(2025, 8, 31);
+    public static LocalDate START = LocalDate.of(2025, 8, 31);
+    public static LocalDate END = LocalDate.of(2025, 9, 2);
     public static List<LocalDate> ADDITIONAL_DAYS = List.of();
 
     public static void main(String[] args) throws InterruptedException {
@@ -84,8 +82,10 @@ public class Main {
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
         );
 
+        //LocalDate date = LocalDate.now().plusDays(1);
+
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
-            System.out.println(date);
+            System.out.println("scraping data on date: " + date);
             WebElement dayField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputDay']"));
             dayField.sendKeys(date.getDayOfMonth() + "");
 
@@ -97,7 +97,7 @@ public class Main {
 //            yearField.sendKeys(date.getYear() + "");
 
             WebElement hourField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputHour']"));
-            hourField.sendKeys(0 + "");
+            hourField.sendKeys(24 + "");
 
             WebElement minuteField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputMinute']"));
             minuteField.sendKeys(0 + "");
@@ -106,12 +106,19 @@ public class Main {
 
             // Now: Wait until data is loaded, start saving
             wait = new WebDriverWait(driver, Duration.ofSeconds(5));
-            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
+
+            // delay here to avoid website freaking out
+            Thread.sleep(ThreadLocalRandom.current().nextInt(1, 4) * 1000L);
 
             clickNextTillNextDay(date, driver);
 
+            Thread.sleep(1000);
+
+            driver.switchTo().activeElement().sendKeys(Keys.HOME);
+
             // artificial delay before we request a new page
-            Thread.sleep(ThreadLocalRandom.current().nextInt(2, 11) * 1000L);
+            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 10) * 1000L);
         }
 
         // we done here
@@ -120,32 +127,47 @@ public class Main {
 
     public static void clickNextTillNextDay(LocalDate date, WebDriver driver) throws InterruptedException {
         while (condition(date, driver)) {
+
+            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 10) * 1000L);
+
             new Actions(driver)
-                .sendKeys(Keys.END)   // scroll to bottom
+                .sendKeys(Keys.END)
                 .perform();
+
+//            // thanks https://www.geeksforgeeks.org/software-testing/selenium-scrolling-a-web-page-using-java/
+//            // Stating the Javascript Executor driver
+//            JavascriptExecutor js = (JavascriptExecutor)driver;
+//
+//            // Scroll to bottom of page
+//            js.executeScript("window.scrollTo(0, document.body.scrollHeight)");
 
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
             By locator = By.cssSelector("button[data-unique-id='timetableContainerTravelLaterButton']");
             wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
             wait.until(ExpectedConditions.elementToBeClickable(locator));
 
+            Thread.sleep(1000);
+
             driver.findElement(locator).click();
             System.out.println("clicking next day!");
             // TODO document <https://gist.github.com/onebeastchris/c6b89fca5136ed674c5d83c3bbdd6650>
         }
+        System.out.println("reached end of condition. Stopping!");
     }
 
     public static boolean condition(LocalDate date, WebDriver driver) {
         try {
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(2));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("h3.next-day")));
             // hello jsoup
             System.out.println("Found next day! Stopping scrolling, dumping data");
             JsoupParser.handle(date, driver.getPageSource());
             return false;
-        } catch (Throwable ignored) {
+        } catch (TimeoutException ignored) {
+            return true;
+        } catch (IOException exception) {
+            // indicates error while parsing
+            throw new RuntimeException(exception);
         }
-
-        return true;
     }
 }
