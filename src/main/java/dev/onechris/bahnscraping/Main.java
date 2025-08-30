@@ -16,8 +16,8 @@ public class Main {
     public static String FROM = "Wien Hbf";
     public static String TO = "Innsbruck";
 
-    public static LocalDate START = LocalDate.of(2025, 8, 31);
-    public static LocalDate END = LocalDate.of(2025, 9, 2);
+    public static LocalDate START = LocalDate.of(2025, 9, 1);
+    public static LocalDate END = LocalDate.of(2025, 9, 30);
     public static List<LocalDate> ADDITIONAL_DAYS = List.of();
 
     public static void main(String[] args) throws InterruptedException {
@@ -51,7 +51,7 @@ public class Main {
         WebElement from = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("travelStationFromInput")));
         from.sendKeys(FROM);
 
-        // Actually select the location from the suggestions; otherwise there is no guarantee our input is used
+        // Wait until the suggestions pop up before sending enter - necessary to ensure correct input
         // hackier than below, but, fine for the "from" field.
         WebElement suggestions = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("mat-autocomplete-0")));
         wait.until(ExpectedConditions.textToBePresentInElement(suggestions, FROM));
@@ -82,7 +82,8 @@ public class Main {
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector("input[data-unique-id='dateComponentInputDay']"))
         );
 
-        //LocalDate date = LocalDate.now().plusDays(1);
+        // random delays
+        Thread.sleep(ThreadLocalRandom.current().nextInt(2000));
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
             System.out.println("scraping data on date: " + date);
@@ -97,10 +98,12 @@ public class Main {
 //            yearField.sendKeys(date.getYear() + "");
 
             WebElement hourField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputHour']"));
-            hourField.sendKeys(24 + "");
+            hourField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
 
             WebElement minuteField = driver.findElement(By.cssSelector("input[data-unique-id='timeComponentInputMinute']"));
-            minuteField.sendKeys(0 + "");
+            minuteField.sendKeys(Keys.NUMPAD0, Keys.NUMPAD0);
+
+            Thread.sleep(ThreadLocalRandom.current().nextInt(500));
 
             minuteField.sendKeys(Keys.ENTER);
 
@@ -109,16 +112,16 @@ public class Main {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("timetable-connection-v2.mat-elevation-ts-content-m:nth-child(2)")));
 
             // delay here to avoid website freaking out
-            Thread.sleep(ThreadLocalRandom.current().nextInt(1, 4) * 1000L);
+            Thread.sleep(ThreadLocalRandom.current().nextInt(3, 7) * 1000L);
 
             clickNextTillNextDay(date, driver);
 
-            Thread.sleep(1000);
+            Thread.sleep(1500);
 
             driver.switchTo().activeElement().sendKeys(Keys.HOME);
 
             // artificial delay before we request a new page
-            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 10) * 1000L);
+            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 15) * 1101L);
         }
 
         // we done here
@@ -127,19 +130,11 @@ public class Main {
 
     public static void clickNextTillNextDay(LocalDate date, WebDriver driver) throws InterruptedException {
         while (condition(date, driver)) {
-
-            Thread.sleep(ThreadLocalRandom.current().nextInt(5, 10) * 1000L);
+            Thread.sleep(ThreadLocalRandom.current().nextInt(2, 10) * 1123L);
 
             new Actions(driver)
                 .sendKeys(Keys.END)
                 .perform();
-
-//            // thanks https://www.geeksforgeeks.org/software-testing/selenium-scrolling-a-web-page-using-java/
-//            // Stating the Javascript Executor driver
-//            JavascriptExecutor js = (JavascriptExecutor)driver;
-//
-//            // Scroll to bottom of page
-//            js.executeScript("window.scrollTo(0, document.body.scrollHeight)");
 
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
             By locator = By.cssSelector("button[data-unique-id='timetableContainerTravelLaterButton']");

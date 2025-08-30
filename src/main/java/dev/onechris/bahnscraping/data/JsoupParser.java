@@ -62,7 +62,8 @@ public class JsoupParser {
     }
 
     public static void main(String... args) throws IOException {
-        handle(Paths.get("Wien Hbf (U) › Innsbruck.htm").toFile());
+        //handle(Paths.get("Wien Hbf (U) › Innsbruck.htm").toFile());
+        handle(Paths.get(".", "data", "raw_page_2025-08-31.html").toFile());
     }
 
     public static void handle(LocalDate date, String html) throws IOException {
@@ -91,6 +92,8 @@ public class JsoupParser {
         List<String> rawData = new ArrayList<>();
         boolean reachedNextDay = false;
 
+        // Loop through all children instead of all elements
+        // (we only want the first level; and we must preserve order to discard data from next day)
         for (Element connection : holder.children()) {
             rawData.add(connection.text());
 
@@ -100,7 +103,7 @@ public class JsoupParser {
             }
 
             if (connection.className().contains("btn-container")) {
-                System.out.println("skipping container " + connection.className());
+                System.out.println("skipping button container " + connection.className());
                 continue;
             }
 
