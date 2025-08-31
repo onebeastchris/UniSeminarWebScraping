@@ -75,7 +75,7 @@ public class Main {
         Thread.sleep(2000);
 
         for (LocalDate date = START; !date.isAfter(END); date = date.plusDays(1)) {
-            System.out.println("scraping data on date: " + date);
+            System.out.println("scraping data for date: " + date);
             WebElement dayField = driver.findElement(By.cssSelector("input[data-unique-id='dateComponentInputDay']"));
             dayField.sendKeys(date.getDayOfMonth() + "");
 
@@ -116,7 +116,6 @@ public class Main {
                 driver.findElement(locator).click();
                 System.out.println("requesting more information for the day!");
             }
-            System.out.println("reached end of condition. Stopping!");
 
             Thread.sleep(1500);
             driver.switchTo().activeElement().sendKeys(Keys.HOME);

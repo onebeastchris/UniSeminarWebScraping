@@ -93,6 +93,7 @@ public class JsoupParser {
             // Drop "30 Aug" if there are 3 elements (e.g. 30 Aug 2:22), or just return the first
             arr = arrArray.length == 3 ? arrArray[2] : arrArray[0];
 
+            // Parsing the duration time from the sentence
             Matcher m = PATTERN.matcher(dur);
             if (m.find()) {
                 String hours = m.group(1) != null ? m.group(1) : "0";
@@ -100,6 +101,7 @@ public class JsoupParser {
                 dur = hours + ":" + String.format("%02d", Integer.parseInt(minutes));
             }
 
+            // Splitting the "from" string into departure station and platform
             String platform = "";
             String[] split = from.split(", ");
             from = split[0];
